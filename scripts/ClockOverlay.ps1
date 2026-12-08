@@ -327,6 +327,9 @@ function Update-MapLabels {
     if (-not $state.Map -or -not $landmarks) { return }
     $list = $landmarks.($state.Map.name)
     if (-not $list) { return }
+    # Midwich's labels are placed for the old 2-floor sheet; a new install has the
+    # ground floor only (Hens333's site, Dec 2026), so skip them there
+    if ($state.Map.path -like '*.gif' -and $image.Source -and $image.Source.PixelWidth -lt 1.5 * $image.Source.PixelHeight) { return }
     $window.UpdateLayout()
     $w = $image.ActualWidth; $h = $image.ActualHeight
     if ($w -le 0 -or $h -le 0) { return }

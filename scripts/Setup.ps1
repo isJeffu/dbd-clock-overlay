@@ -29,11 +29,21 @@ foreach ($m in $maps) {
     if ($MissingOnly -and (Test-Path (Join-Path $out $m.file))) { $done++; continue }
     Write-Host ("[{0}/{1}] {2}" -f ($done + $failed.Count + 1), $maps.Count, $m.name)
     try {
-        $url = 'https://hens333.com/img/dbd/callouts/' + ((($m.path -split '/') | ForEach-Object { [uri]::EscapeDataString($_) }) -join '/')
-        $src = Join-Path $tmp ('img' + [IO.Path]::GetExtension($m.path))
+        # Hens333's site (rebuilt Dec 2026) gives each map a page whose image
+        # names carry a changing hash, so read the page for the full-size
+        # "classic" picture: the <img> with no srcset (src, then width).
+        if (-not $m.slug) { throw 'no longer on hens333.com' }
+        $page = (Invoke-WebRequest "https://hens333.com/callouts/$($m.slug)/" -UseBasicParsing).Content
+        $hit = [regex]::Match($page, '<img src="(/_astro/[^"]+)" width="\d+"[^>]*data-style="classic"')
+        if (-not $hit.Success) { throw 'map picture not found on its hens333.com page' }
+        $url = 'https://hens333.com' + $hit.Groups[1].Value
+        $src = Join-Path $tmp ('img' + [IO.Path]::GetExtension($url))
         Invoke-WebRequest $url -OutFile $src -UseBasicParsing
         $dest = Join-Path $out $m.file
-        if ($m.path -like '*.gif') {
+        # Midwich used to be a 2-floor gif (the landmarks expect both floors side
+        # by side); the new site has the ground floor only, so keep an old sheet
+        if ($m.path -like '*.gif' -and $url -notlike '*.gif' -and (Test-Path $dest)) { $done++; continue }
+        if ($url -like '*.gif') {
             # Midwich: an animation of the two floors - put top and bottom side by side
             $gif = [System.Drawing.Image]::FromFile($src)
             $dim = New-Object System.Drawing.Imaging.FrameDimension $gif.FrameDimensionsList[0]
